@@ -1,4 +1,4 @@
-# Dependencies
+﻿# Dependencies
 node_modules/
 **/node_modules/
 
@@ -29,8 +29,6 @@ pnpm-debug.log*
 *.temp
 
 # Evidence uploads - do not commit user-uploaded files
-storage/evidence/*
-!storage/evidence/.gitkeep
 
 # Operating system files
 .DS_Store
@@ -44,3 +42,39 @@ Desktop.ini
 # Test artifacts
 playwright-report/
 test-results/
+
+# ==========================================
+# LOCAL BACKUPS - NEVER COMMIT
+# ==========================================
+backups/
+**/backups/
+*.dump
+*.backup
+*.bak
+*.old
+
+# ==========================================
+# GENERATED PRISMA CLIENT
+# ==========================================
+backend/src/generated/prisma/
+
+# ==========================================
+# LOCAL USER DATA AND UPLOADS
+# ==========================================
+
+# ==========================================
+# LOCAL DEPLOYMENT AND TEMPORARY FILES
+# ==========================================
+.env.production
+.env.development.local
+*.local
+
+# ==========================================
+# ROOT-LEVEL LOCAL STORAGE AND UPLOADS
+# ==========================================
+/storage/*
+!/storage/evidence/
+/storage/evidence/*
+!/storage/evidence/.gitkeep
+/uploads/
+/evidence/

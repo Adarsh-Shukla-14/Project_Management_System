@@ -1,0 +1,20 @@
+{
+    "name":  "multi-project-management-platform",
+    "version":  "0.1.0",
+    "private":  true,
+    "description":  "Multi-Project Management and Engineering Operations Platform",
+    "workspaces":  [
+                       "frontend",
+                       "backend"
+                   ],
+    "scripts":  {
+                    "dev":  "concurrently -k -n FRONTEND,BACKEND \"npm run dev --workspace=@platform/frontend\" \"npm run dev --workspace=@platform/backend\"",
+                    "build":  "npm run build --workspaces --if-present",
+                    "test":  "npm run test --workspaces --if-present",
+                    "lint":  "npm run lint --workspaces --if-present",
+                    "typecheck":  "npm run typecheck --workspaces --if-present"
+                },
+    "devDependencies":  {
+                            "concurrently":  "^10.1.0"
+                        }
+}

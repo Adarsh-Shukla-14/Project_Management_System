@@ -1,77 +1,69 @@
-# Multi-Project Management & Engineering Operations Platform
+# Multi-Project Management & Engineering Operations Platform (OpsForge)
 
-## 1. Project Overview
+A modular monolith platform for managing multiple software development projects, team members, modules, tasks, cycle-checked dependencies, capacity workload, work logs, authorized evidence storage, GitHub references, shared knowledge, personal backend learning, reports, and notifications.
 
-A centralized platform for managing multiple software development projects,
-allocating tasks, tracking workloads, recording contributions, managing
-evidence, integrating GitHub activity and monitoring technical learning.
+## Technology Stack
 
-## 2. Technology Stack
+- **Frontend**: React 19, Vite 8, TypeScript 6, React Router 7, Tailwind CSS 4, Lucide React
+- **Backend**: Node.js 24, Express 5, TypeScript 6, REST API, Zod 4, Helmet, CORS, Multer
+- **Database**: PostgreSQL 16 (Docker), Prisma 7 (`@prisma/adapter-pg`, `pg`)
+- **Testing**: Vitest 5, Supertest, React Testing Library, ESLint 10
+- **Architecture**: Modular monolith (`@platform/frontend` + `@platform/backend` npm workspaces)
 
-- Frontend: React, Vite, TypeScript
-- Backend: Node.js, Express.js, TypeScript
-- Database: PostgreSQL
-- ORM: Prisma
-- Validation: Zod
-- API: REST / JSON
-- Testing: Vitest and Supertest
-- Containers: Docker
-- Version Control: Git and GitHub
+## Implemented Modules
 
-## 3. Architecture
+| Module | Status | Notes |
+| --- | --- | --- |
+| Auth & Users | Implemented & tested | Opaque SHA-256 DB sessions, `crypto.scrypt` password hashing, HttpOnly cookies, profile & password change |
+| Roles & Permissions (RBAC) | Implemented & tested | `ADMIN`, `TEAM_LEAD`, `DEVELOPER`, `TESTER` + 19 granular permissions + project-level access guards |
+| Projects & Members | Implemented & tested | CRUD, archive, search, member assignments, live task/effort rollups |
+| Modules & Tasks | Implemented & tested | CRUD, subtasks, DFS cycle-checked dependencies, comments, blockers, reviews |
+| Workload & Capacity | Implemented & tested | `Assigned estimated effort / Available capacity × 100`, configurable thresholds (never a productivity score) |
+| Work Logs & Time Entries | Implemented & tested | Daily logs with automatic task `actualHours` rollup + duration entries |
+| Evidence Management | Implemented & tested | Safe local uploads under `storage/evidence`, MIME/ext allowlist, size limit, SHA-256 checksum, authorized downloads |
+| GitHub Integration | Implemented (manual mode) | Repository registration & manual commit/PR/review refs (`GITHUB_TOKEN` optional; no live sync fabricated) |
+| Knowledge & Skills | Implemented & tested | Skill directory, member skills, shared technical resources |
+| Personal Backend Learning | Implemented & tested | Private user-scoped roadmap, concepts, exercises, notes, hours, progress %, skills acquired |
+| Reports & Dashboard | Implemented & tested | Live KPIs, SVG donut/bar charts, CSV export |
+| Notifications & AI Fallback | Implemented & tested | Task/blocker/review alerts, due-date scan, deterministic rule-based insights & task breakdown |
+| Settings & Audit Logs | Implemented & tested | Configurable workload thresholds, profile settings, admin audit log |
 
-The project will follow a modular monolith architecture.
+## Quick Start (Local)
 
-Frontend and backend will be maintained as separate applications
-within one repository.
+1. Ensure Docker Desktop is running and PostgreSQL container is healthy:
+   ```powershell
+   docker ps --filter "name=project-management-postgres"
+   ```
+2. Backend env: `backend/.env` is already configured (see `backend/.env.example` for reference — never commit `.env`).
+3. Apply migrations & seed (idempotent):
+   ```powershell
+   npm run db:migrate --workspace=@platform/backend
+   npm run db:seed --workspace=@platform/backend
+   ```
+4. Run both frontend (`http://localhost:5173`) and backend (`http://localhost:8080`):
+   ```powershell
+   npm run dev
+   ```
+5. OpenAPI contract: `http://localhost:8080/api/docs/openapi.json`
 
-The backend will contain independent business modules with
-clearly defined responsibilities and interfaces.
+### Local Development Demo Accounts
+Default local seed password (override via `SEED_DEFAULT_PASSWORD` env var): `DevPass!2026`
+- `admin@platform.local` (`ADMIN`, `DEVELOPER`)
+- `lead@platform.local` (`TEAM_LEAD`)
+- `dev@platform.local` (`DEVELOPER`)
+- `qa@platform.local` (`TESTER`)
 
-## 4. User Roles
+> **Important:** Demo credentials are strictly for local development and must be changed before any shared or cloud deployment.
 
-- Admin
-- Team Lead
-- Developer
-- Tester
+## Verification Commands
 
-Users may have multiple roles, subject to explicit permissions.
+```powershell
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
 
-## 5. Core Modules
+## Known Security Advisory (Open Upstream Blocker)
 
-1. Authentication and User Management
-2. Project Management
-3. Module and Task Management
-4. Workload and Capacity Management
-5. Work Logs and Time Tracking
-6. Evidence Management
-7. GitHub Integration
-8. Knowledge and Skills Management
-9. Personal Backend Learning Journey
-10. Reports and Analytics
-11. AI-Assisted Recommendations
-
-## 6. Development Strategy
-
-- Local development first.
-- Docker-based PostgreSQL environment.
-- Feature branches and pull-request-based integration.
-- Automated testing and code review.
-- Cloud deployment in a later phase.
-
-## 7. Current Status
-
-Repository initialized.
-
-Initial project documentation and Git configuration are being prepared.
-
-Application development has not started.
-
-## 8. Development Principles
-
-- Secure authentication and authorization.
-- Explicit project-level access control.
-- No secrets committed to version control.
-- Human approval for important AI recommendations.
-- Evidence and contribution records linked to actual tasks.
-- Maintainable, tested and documented code.
+See [prisma-effect-advisory.md](docs/decisions/prisma-effect-advisory.md) regarding `GHSA-7589-6fvf-x4pw` (`effect@3.20.0` via dev dependency `prisma@7.10.1` → `@prisma/config`). Runtime `@prisma/client` and `@prisma/adapter-pg` are unaffected.

@@ -1,0 +1,746 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  ARCHIVED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ModuleStatus {
+  PLANNED
+  IN_PROGRESS
+  REVIEW
+  COMPLETED
+  ARCHIVED
+}
+
+enum TaskStatus {
+  BACKLOG
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  IN_REVIEW
+  DONE
+  CANCELLED
+}
+
+enum TaskType {
+  FEATURE
+  BUG
+  REFACTOR
+  RESEARCH
+  DOCUMENTATION
+  TESTING
+  DEVOPS
+}
+
+enum DependencyType {
+  BLOCKS
+  RELATES_TO
+}
+
+enum SkillCategory {
+  BACKEND
+  FRONTEND
+  DATABASE
+  DEVOPS
+  TESTING
+  ARCHITECTURE
+  SECURITY
+  TOOLING
+  OTHER
+}
+
+enum ProficiencyLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum EvidenceType {
+  SCREENSHOT
+  DOCUMENT
+  TEST_REPORT
+  DELIVERABLE
+  GITHUB_REF
+  OTHER
+}
+
+enum GitHubActivityType {
+  COMMIT
+  PULL_REQUEST
+  REVIEW
+  ISSUE
+  RELEASE
+}
+
+enum LearningStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  PRACTICING
+  COMPLETED
+}
+
+enum LearningResourceType {
+  DOCUMENTATION
+  COURSE
+  BOOK
+  VIDEO
+  ARTICLE
+  EXERCISE
+  PROJECT
+}
+
+enum ReviewEntityType {
+  TASK
+  WORK_LOG
+  EVIDENCE
+  PULL_REQUEST
+}
+
+enum ReviewDecision {
+  PENDING
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+}
+
+enum NotificationType {
+  TASK_ASSIGNED
+  DUE_SOON
+  OVERDUE
+  BLOCKER_ALERT
+  REVIEW_REQUESTED
+  REVIEW_COMPLETED
+  PROJECT_UPDATE
+  SYSTEM
+}
+
+// ---------------------------------------------------------------------------
+// Auth, Users, Roles & Permissions
+// ---------------------------------------------------------------------------
+
+model User {
+  id                  String    @id @default(uuid())
+  email               String    @unique
+  passwordHash        String
+  fullName            String
+  displayName         String?
+  jobTitle            String?
+  bio                 String?
+  experienceYears     Float     @default(0)
+  weeklyCapacityHours Float     @default(40)
+  isActive            Boolean   @default(true)
+  isOwner             Boolean   @default(false)
+  lastLoginAt         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  sessions           Session[]
+  userRoles          UserRole[]
+  ownedProjects      Project[]         @relation("ProjectOwner")
+  projectMemberships ProjectMember[]
+  assignedTasks      Task[]            @relation("TaskAssignee")
+  reportedTasks      Task[]            @relation("TaskReporter")
+  taskComments       TaskComment[]
+  memberSkills       MemberSkill[]
+  availabilities     Availability[]
+  workLogs           WorkLog[]
+  timeEntries        TimeEntry[]
+  uploadedEvidence   Evidence[]
+  githubActivities   GitHubActivity[]
+  contributions      Contribution[]
+  learningRecords    LearningRecord[]
+  learningResources  LearningResource[]
+  skillProgresses    SkillProgress[]
+  reviewsGiven       Review[]          @relation("Reviewer")
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+
+  @@index([isActive])
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  module      String
+  description String?
+  createdAt   DateTime @default(now())
+
+  rolePermissions RolePermission[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model RolePermission {
+  id           String   @id @default(uuid())
+  roleId       String
+  permissionId String
+  createdAt    DateTime @default(now())
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  id         String   @id @default(uuid())
+  userId     String
+  roleId     String
+  assignedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+// ---------------------------------------------------------------------------
+// Projects & Membership
+// ---------------------------------------------------------------------------
+
+model Project {
+  id          String        @id @default(uuid())
+  code        String        @unique
+  name        String
+  description String?
+  status      ProjectStatus @default(PLANNING)
+  priority    Priority      @default(MEDIUM)
+  startDate   DateTime?
+  targetDate  DateTime?
+  archivedAt  DateTime?
+  ownerId     String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  owner              User               @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members            ProjectMember[]
+  modules            Module[]
+  tasks              Task[]
+  workLogs           WorkLog[]
+  evidence           Evidence[]
+  githubRepositories GitHubRepository[]
+  contributions      Contribution[]
+
+  @@index([status])
+  @@index([priority])
+  @@index([ownerId])
+  @@map("projects")
+}
+
+model ProjectMember {
+  id                  String   @id @default(uuid())
+  projectId           String
+  userId              String
+  projectRole         String   @default("DEVELOPER")
+  allocationPercent   Int      @default(100)
+  joinedAt            DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("project_members")
+}
+
+// ---------------------------------------------------------------------------
+// Modules, Tasks, Dependencies & Comments
+// ---------------------------------------------------------------------------
+
+model Module {
+  id          String       @id @default(uuid())
+  projectId   String
+  name        String
+  description String?
+  status      ModuleStatus @default(PLANNED)
+  orderIndex  Int          @default(0)
+  startDate   DateTime?
+  targetDate  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks   Task[]
+
+  @@unique([projectId, name])
+  @@index([projectId, status])
+  @@map("modules")
+}
+
+model Task {
+  id             String     @id @default(uuid())
+  projectId      String
+  moduleId       String?
+  parentTaskId   String?
+  taskKey        String     @unique
+  title          String
+  description    String?
+  type           TaskType   @default(FEATURE)
+  status         TaskStatus @default(TODO)
+  priority       Priority   @default(MEDIUM)
+  assigneeId     String?
+  reporterId     String
+  dueDate        DateTime?
+  estimatedHours Float      @default(0)
+  actualHours    Float      @default(0)
+  blockerReason  String?
+  completedAt    DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  project           Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  module            Module?          @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  parentTask        Task?            @relation("TaskSubtasks", fields: [parentTaskId], references: [id], onDelete: SetNull)
+  subtasks          Task[]           @relation("TaskSubtasks")
+  assignee          User?            @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  reporter          User             @relation("TaskReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  dependencies      TaskDependency[] @relation("DependentTask")
+  dependents        TaskDependency[] @relation("PrerequisiteTask")
+  comments          TaskComment[]
+  workLogs          WorkLog[]
+  timeEntries       TimeEntry[]
+  evidence          Evidence[]
+  githubActivities  GitHubActivity[]
+  contributions     Contribution[]
+  reviews           Review[]
+
+  @@index([projectId, status])
+  @@index([moduleId])
+  @@index([assigneeId, status])
+  @@index([dueDate])
+  @@index([parentTaskId])
+  @@map("tasks")
+}
+
+model TaskDependency {
+  id              String         @id @default(uuid())
+  taskId          String
+  dependsOnTaskId String
+  type            DependencyType @default(BLOCKS)
+  createdAt       DateTime       @default(now())
+
+  task          Task @relation("DependentTask", fields: [taskId], references: [id], onDelete: Cascade)
+  dependsOnTask Task @relation("PrerequisiteTask", fields: [dependsOnTaskId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, dependsOnTaskId])
+  @@index([dependsOnTaskId])
+  @@map("task_dependencies")
+}
+
+model TaskComment {
+  id        String   @id @default(uuid())
+  taskId    String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+  @@map("task_comments")
+}
+
+// ---------------------------------------------------------------------------
+// Skills & Availability
+// ---------------------------------------------------------------------------
+
+model Skill {
+  id          String        @id @default(uuid())
+  name        String        @unique
+  category    SkillCategory @default(OTHER)
+  description String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  memberSkills    MemberSkill[]
+  skillProgresses SkillProgress[]
+
+  @@index([category])
+  @@map("skills")
+}
+
+model MemberSkill {
+  id              String           @id @default(uuid())
+  userId          String
+  skillId         String
+  proficiency     ProficiencyLevel @default(BEGINNER)
+  yearsExperience Float            @default(0)
+  notes           String?
+  updatedAt       DateTime         @updatedAt
+  createdAt       DateTime         @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillId])
+  @@index([skillId])
+  @@map("member_skills")
+}
+
+model Availability {
+  id             String   @id @default(uuid())
+  userId         String
+  weekStart      DateTime
+  availableHours Float    @default(40)
+  leaveHours     Float    @default(0)
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekStart])
+  @@index([weekStart])
+  @@map("availabilities")
+}
+
+// ---------------------------------------------------------------------------
+// Work Logs & Time Tracking
+// ---------------------------------------------------------------------------
+
+model WorkLog {
+  id              String   @id @default(uuid())
+  userId          String
+  projectId       String
+  taskId          String?
+  workDate        DateTime
+  hoursSpent      Float
+  summary         String
+  progressPercent Int?
+  blockers        String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task    Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  reviews Review[]
+
+  @@index([userId, workDate])
+  @@index([projectId, workDate])
+  @@index([taskId])
+  @@map("work_logs")
+}
+
+model TimeEntry {
+  id              String    @id @default(uuid())
+  userId          String
+  taskId          String
+  startedAt       DateTime
+  endedAt         DateTime?
+  durationMinutes Int
+  description     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startedAt])
+  @@index([taskId])
+  @@map("time_entries")
+}
+
+// ---------------------------------------------------------------------------
+// Evidence Management
+// ---------------------------------------------------------------------------
+
+model Evidence {
+  id             String       @id @default(uuid())
+  projectId      String
+  taskId         String?
+  uploadedById   String
+  type           EvidenceType @default(DOCUMENT)
+  title          String
+  description    String?
+  storageKey     String?      @unique
+  originalName   String?
+  mimeType       String?
+  sizeBytes      Int?
+  checksumSha256 String?
+  externalUrl    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task       Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  uploadedBy User     @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  reviews    Review[]
+
+  @@index([projectId])
+  @@index([taskId])
+  @@index([uploadedById])
+  @@map("evidence")
+}
+
+// ---------------------------------------------------------------------------
+// GitHub Integration & Contributions
+// ---------------------------------------------------------------------------
+
+model GitHubRepository {
+  id            String    @id @default(uuid())
+  projectId     String
+  owner         String
+  name          String
+  fullName      String    @unique
+  url           String
+  defaultBranch String    @default("main")
+  description   String?
+  isActive      Boolean   @default(true)
+  lastSyncedAt  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  project    Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  activities GitHubActivity[]
+
+  @@index([projectId])
+  @@map("github_repositories")
+}
+
+model GitHubActivity {
+  id           String             @id @default(uuid())
+  repositoryId String
+  taskId       String?
+  userId       String?
+  type         GitHubActivityType
+  referenceId  String
+  title        String
+  url          String?
+  authorLogin  String?
+  summary      String?
+  status       String?
+  occurredAt   DateTime           @default(now())
+  isManual     Boolean            @default(true)
+  createdAt    DateTime           @default(now())
+
+  repository GitHubRepository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  task       Task?            @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  user       User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([repositoryId, type, referenceId])
+  @@index([taskId])
+  @@index([occurredAt])
+  @@map("github_activities")
+}
+
+model Contribution {
+  id          String   @id @default(uuid())
+  userId      String
+  projectId   String
+  taskId      String?
+  category    String
+  title       String
+  description String?
+  referenceUrl String?
+  occurredAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task    Task?   @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([userId, projectId])
+  @@map("contributions")
+}
+
+// ---------------------------------------------------------------------------
+// Knowledge & Personal Backend Learning Journey (Kept Separate from Work Perf)
+// ---------------------------------------------------------------------------
+
+model LearningRecord {
+  id                String         @id @default(uuid())
+  userId            String
+  track             String         @default("Backend Engineering")
+  topic             String
+  concept           String
+  status            LearningStatus @default(NOT_STARTED)
+  hoursSpent        Float          @default(0)
+  progressPercent   Int            @default(0)
+  exercises         String?
+  notes             String?
+  skillsAcquired    String[]       @default([])
+  resourceUrl       String?
+  isPersonalRoadmap Boolean        @default(true)
+  completedAt       DateTime?
+  orderIndex        Int            @default(0)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isPersonalRoadmap])
+  @@index([userId, status])
+  @@map("learning_records")
+}
+
+model LearningResource {
+  id          String               @id @default(uuid())
+  addedById   String?
+  title       String
+  type        LearningResourceType @default(DOCUMENTATION)
+  category    SkillCategory        @default(BACKEND)
+  url         String?
+  description String?
+  isPersonal  Boolean              @default(false)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  addedBy User? @relation(fields: [addedById], references: [id], onDelete: SetNull)
+
+  @@index([category])
+  @@index([isPersonal])
+  @@map("learning_resources")
+}
+
+model SkillProgress {
+  id              String           @id @default(uuid())
+  userId          String
+  skillId         String
+  targetLevel     ProficiencyLevel @default(ADVANCED)
+  currentLevel    ProficiencyLevel @default(BEGINNER)
+  progressPercent Int              @default(0)
+  objective       String?
+  hoursLogged     Float            @default(0)
+  isPersonal      Boolean          @default(false)
+  updatedAt       DateTime         @updatedAt
+  createdAt       DateTime         @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillId])
+  @@map("skill_progress")
+}
+
+// ---------------------------------------------------------------------------
+// Reviews, Notifications, Audit Logs & System Settings
+// ---------------------------------------------------------------------------
+
+model Review {
+  id         String           @id @default(uuid())
+  entityType ReviewEntityType
+  taskId     String?
+  workLogId  String?
+  evidenceId String?
+  reviewerId String
+  decision   ReviewDecision   @default(PENDING)
+  comments   String?
+  reviewedAt DateTime?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  task     Task?     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  workLog  WorkLog?  @relation(fields: [workLogId], references: [id], onDelete: Cascade)
+  evidence Evidence? @relation(fields: [evidenceId], references: [id], onDelete: Cascade)
+  reviewer User      @relation("Reviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, decision])
+  @@index([taskId])
+  @@index([reviewerId])
+  @@map("reviews")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType @default(SYSTEM)
+  title     String
+  message   String
+  linkUrl   String?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model SystemSetting {
+  key         String   @id
+  value       Json
+  description String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_settings")
+}
