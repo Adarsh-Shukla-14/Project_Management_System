@@ -1,7 +1,6 @@
 name: Feature request
 description: Propose an improvement to OpsForge.
 title: "[Feature]: "
-labels: ["enhancement"]
 body:
   - type: textarea
     id: problem
