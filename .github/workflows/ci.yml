@@ -51,6 +51,17 @@ jobs:
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/opsforge_ci?schema=public
 
+      - name: Apply database migrations
+        run: npm run db:migrate --workspace=@platform/backend
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/opsforge_ci?schema=public
+
+      - name: Seed test database
+        run: npm run db:seed --workspace=@platform/backend
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/opsforge_ci?schema=public
+          SEED_DEFAULT_PASSWORD: ci-only-test-password
+
       - name: Typecheck
         run: npm run typecheck
 
@@ -61,6 +72,7 @@ jobs:
         run: npm test
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/opsforge_ci?schema=public
+          SEED_DEFAULT_PASSWORD: ci-only-test-password
 
       - name: Build
         run: npm run build
